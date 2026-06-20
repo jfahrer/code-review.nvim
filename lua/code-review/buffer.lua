@@ -151,6 +151,9 @@ function M.refresh(config)
   vim.bo[bufnr].modifiable = true
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
   vim.bo[bufnr].modifiable = false
+  -- Keep the buffer disposable so quitting never prompts to save it.
+  vim.bo[bufnr].buftype = 'nofile'
+  vim.bo[bufnr].modified = false
 
   -- Tag each header line with its entry index so we can map line -> entry.
   vim.api.nvim_buf_clear_namespace(bufnr, M.ns, 0, -1)

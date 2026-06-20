@@ -153,6 +153,18 @@ describe('code-review API', function()
     assert.is_truthy(vim.fn.getreg(reg):find('no window please'))
   end)
 
+  it('keeps the review buffer disposable so quitting does not prompt', function()
+    open_file({ 'a' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    stub_popup('c')
+    cr.add()
+    cr.open()
+
+    local bufnr = vim.fn.bufnr('code-review://review')
+    assert.equals('nofile', vim.bo[bufnr].buftype)
+    assert.is_false(vim.bo[bufnr].modified)
+  end)
+
   it('closes the review window without ending the session', function()
     open_file({ 'a' })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
