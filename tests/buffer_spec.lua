@@ -80,6 +80,16 @@ describe('render', function()
     end
   end)
 
+  it('renders entries as markdown headings with no separator rules', function()
+    local entries = { { filepath = '/a/x.lua', lnum_start = 1, lnum_end = 1, text = 'c' } }
+    local lines = buffer.render(entries, cfg)
+    local text = table.concat(lines, '\n')
+
+    assert.is_truthy(text:find('^# Code Review'))
+    assert.is_truthy(text:find('\n## %[1%] /a/x.lua:1\n'))
+    assert.is_nil(text:find('%-%-%-%-%-')) -- no decorative dash rule
+  end)
+
   it('omits timestamps unless configured', function()
     local with_ts = config.merge({ buffer = { show_timestamp = true, relative_paths = false } })
     local entries = { { filepath = '/a.lua', lnum_start = 1, lnum_end = 1, text = 'c', timestamp = '2026-01-01T00:00:00Z' } }

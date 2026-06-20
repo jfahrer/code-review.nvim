@@ -136,8 +136,9 @@ describe('code-review API', function()
 
     cr.copy()
 
-    local reg = (vim.fn.has('clipboard') == 1) and '+' or '"'
-    assert.is_truthy(vim.fn.getreg(reg):find('please refactor'))
+    -- Read the unnamed register (process-local) so the assertion does not race
+    -- on the real system clipboard when specs run in parallel.
+    assert.is_truthy(vim.fn.getreg('"'):find('please refactor'))
   end)
 
   it('copies without opening the review window', function()
@@ -149,8 +150,7 @@ describe('code-review API', function()
     cr.copy()
 
     assert.is_nil(buffer.find_window())
-    local reg = (vim.fn.has('clipboard') == 1) and '+' or '"'
-    assert.is_truthy(vim.fn.getreg(reg):find('no window please'))
+    assert.is_truthy(vim.fn.getreg('"'):find('no window please'))
   end)
 
   it('keeps the review buffer disposable so quitting does not prompt', function()

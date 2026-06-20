@@ -3,14 +3,62 @@ local session = require('code-review.session')
 local buffer = require('code-review.buffer')
 local signs = require('code-review.signs')
 local popup = require('code-review.popup')
+local persist = require('code-review.persist')
 
 local M = {}
 
 M.config = config.defaults
 
+-- Whether we've already considered restoring a persisted review this session.
+-- Reset whenever a session begins or ends, so a fresh review re-prompts.
+local restore_checked = false
+
 local function notify(msg, level)
   if M.config.notify then
     vim.notify(msg, level or vim.log.levels.INFO, { title = 'Code Review' })
+  end
+end
+
+--- Persist the current session to disk when persistence is enabled.
+local function save()
+  if not M.config.persist.enabled then
+    return
+  end
+  local ok, err = persist.save(M.config, session.all())
+  if not ok then
+    notify('Could not save review: ' .. (err or 'unknown error'), vim.log.levels.ERROR)
+  end
+end
+
+--- On the first review action of a session, offer to restore a persisted review.
+--- Declining deletes the stale file so the new review starts clean.
+local function maybe_restore()
+  if not M.config.persist.enabled or restore_checked then
+    return
+  end
+  restore_checked = true
+  -- A review already underway this session takes precedence over the saved one.
+  if session.count() > 0 or not persist.exists(M.config) then
+    return
+  end
+  local choice = vim.fn.confirm(
+    'Restore previous review from ' .. M.config.persist.file .. '?',
+    '&Yes\n&No',
+    1
+  )
+  if choice == 1 then
+    local entries = persist.load(M.config)
+    if entries then
+      session.restore(entries)
+      signs.refresh(M.config)
+      buffer.refresh(M.config)
+      notify('Restored review (' .. #entries .. ' comment(s))')
+    else
+      notify('Could not read persisted review', vim.log.levels.ERROR)
+    end
+  else
+    persist.delete(M.config)
+    notify('Discarded previous review')
   end
 end
 
@@ -69,6 +117,7 @@ end
 
 function M.start()
   session.start()
+  restore_checked = false
   signs.clear()
   buffer.refresh(M.config)
   notify('Review session started')
@@ -78,6 +127,7 @@ end
 ---@param opts {range:number|nil}|nil
 function M.add(opts)
   opts = opts or {}
+  maybe_restore()
   if not ensure_session() then
     return
   end
@@ -104,6 +154,7 @@ function M.add(opts)
       session.add(entry)
       signs.place(entry, M.config)
       buffer.refresh(M.config)
+      save()
       notify('Comment added')
     end,
   })
@@ -111,6 +162,7 @@ end
 
 ---@param split string|nil 'v' | 'h'
 function M.open(split)
+  maybe_restore()
   buffer.open(M.config, split)
 end
 
@@ -125,9 +177,17 @@ function M.close()
 end
 
 function M.finish()
+  if session.count() > 0 then
+    buffer.copy(M.config)
+    notify('Review copied to clipboard')
+  end
+  if M.config.persist.enabled then
+    persist.delete(M.config)
+  end
   signs.clear()
   buffer.close()
   session.clear()
+  restore_checked = false
   notify('Review session finished')
 end
 
@@ -191,6 +251,7 @@ function M.edit_entry()
       signs.refresh(M.config)
       buffer.refresh(M.config)
       buffer.focus_entry(index)
+      save()
       notify('Comment updated')
     end,
   })
@@ -211,6 +272,7 @@ function M.delete_entry()
   session.remove(index)
   signs.refresh(M.config)
   buffer.refresh(M.config)
+  save()
   notify('Comment deleted')
 end
 
@@ -279,6 +341,7 @@ end
 ---@param opts table|nil
 function M.setup(opts)
   M.config = config.merge(opts)
+  restore_checked = false
 
   -- Wire the review-buffer local keymaps to the API.
   buffer._keymap_handlers = {

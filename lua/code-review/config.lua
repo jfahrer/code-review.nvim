@@ -21,7 +21,7 @@ M.defaults = {
   },
   buffer = {
     default_split = 'vsplit', -- 'split' | 'vsplit'
-    header = 'Code Review\n===========\n\n',
+    header = '# Code Review\n',
     footer = '',
     show_timestamp = false,
     relative_paths = true,
@@ -30,6 +30,10 @@ M.defaults = {
     enabled = true,
     text = '»',
     texthl = 'DiagnosticHint',
+  },
+  persist = {
+    enabled = false,          -- opt-in: save/restore the review across sessions
+    file = '.code-review',    -- path (relative to cwd) of the persistence file
   },
   auto_start = true,
   notify = true,

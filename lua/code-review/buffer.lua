@@ -5,7 +5,6 @@ local session = require('code-review.session')
 local M = {}
 
 local BUF_NAME = 'code-review://review'
-local SEPARATOR = string.rep('-', 59)
 M.ns = vim.api.nvim_create_namespace('code_review_buf')
 
 -- Pure helpers -------------------------------------------------------------
@@ -72,12 +71,13 @@ function M.render(entries, config)
   end
 
   for i, entry in ipairs(entries) do
-    table.insert(lines, string.format('[%d] %s', i, M.format_position(entry, cfg.relative_paths)))
+    -- Markdown heading per entry: salient location, no decorative rules.
+    table.insert(lines, string.format('## [%d] %s', i, M.format_position(entry, cfg.relative_paths)))
     table.insert(headers, { index = i, line = #lines - 1 })
-    table.insert(lines, SEPARATOR)
     if cfg.show_timestamp and entry.timestamp then
-      table.insert(lines, entry.timestamp)
+      table.insert(lines, '_' .. entry.timestamp .. '_')
     end
+    table.insert(lines, '')
     for _, tline in ipairs(vim.split(entry.text or '', '\n', { plain = true })) do
       table.insert(lines, tline)
     end
@@ -105,7 +105,7 @@ local function get_or_create_buf()
   vim.bo[bufnr].buftype = 'nofile'
   vim.bo[bufnr].bufhidden = 'hide'
   vim.bo[bufnr].swapfile = false
-  vim.bo[bufnr].filetype = 'code-review'
+  vim.bo[bufnr].filetype = 'markdown'
   M.set_keymaps(bufnr)
   return bufnr
 end

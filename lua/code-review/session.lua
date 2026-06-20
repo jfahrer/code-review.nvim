@@ -28,6 +28,14 @@ function M.is_active()
   return M.active
 end
 
+--- Replace the session with a set of restored entries (e.g. loaded from disk).
+---@param entries ReviewEntry[]
+function M.restore(entries)
+  M.active = true
+  M.entries = entries
+  M.current = 0
+end
+
 --- Append an entry and return its index.
 ---@param entry ReviewEntry
 ---@return number index

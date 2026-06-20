@@ -15,7 +15,7 @@ comments and copy them as context into a coding agent (e.g., an LLM chat).
 | `:ReviewOpen [v|h]`        | Open review buffer in a split (default from config).     |
 | `:ReviewCopy`               | Yank rendered review into `"+` register (no window).     |
 | `:ReviewClose`              | Close the review window (keeps the session).             |
-| `:ReviewFinish`             | End session, clear signs, close buffer.                  |
+| `:ReviewFinish`             | Copy review, end session, clear signs, close buffer.     |
 | `:ReviewNext` / `:ReviewPrev` | Jump to next/previous reviewed position.              |
 
 `ReviewAdd` is a single command with `range = true`. When called from visual
@@ -56,8 +56,8 @@ it captures the cursor position.
    the review buffer to the matching entry if it's open.
 7. `:ReviewCopy` yanks the full buffer content to clipboard, ready to paste
    into an LLM chat.
-8. `:ReviewFinish` ends the session, clears gutter signs, closes the review
-   buffer.
+8. `:ReviewFinish` copies the review to the clipboard, ends the session, clears
+   gutter signs, closes the review buffer, and deletes any persisted file.
 
 ## Data Model
 
@@ -109,7 +109,8 @@ entries and jump directly to each reviewed position.
 
 ## Review Buffer
 
-- Named scratch buffer (`code-review://review`).
+- Named scratch buffer (`code-review://review`), `markdown` filetype so the
+  rendered review gets syntax highlighting.
 - Rendered with formatted entries. Entry metadata is stored in buffer-local
   extmarks (namespace `code_review_buf`) on each entry header line, so the
   buffer itself knows which entry a line belongs to.
@@ -139,22 +140,26 @@ position. The user can open the buffer separately with `:ReviewOpen`.
 ### Rendering Example
 
 ```
-Code Review
-===========
+# Code Review
 
-[1] lua/code-review/init.lua:12-18
------------------------------------------------------------
+## [1] lua/code-review/init.lua:12-18
+
 The setup function should accept a user config table and
 deep-extend it with defaults.
 
-[2] lua/code-review/ui.lua:5
------------------------------------------------------------
+## [2] lua/code-review/ui.lua:5
+
 Extract the floating-window creation into a shared helper.
 
-[3] lua/code-review/popup.lua:42:8-42:15
------------------------------------------------------------
+## [3] lua/code-review/popup.lua:42:8-42:15
+
 `bufnr` is shadowed in the inner scope.
 ```
+
+The output is plain Markdown — headings carry the `file:line` reference, no
+decorative rules. This is the same text `:ReviewCopy` puts on the clipboard, so
+it pastes into an LLM chat as a compact, unambiguous structure (and the buffer
+itself uses the `markdown` filetype, so it gets syntax highlighting for free).
 
 ## Gutter Signs (Highlighting Reviewed Lines)
 
@@ -174,6 +179,33 @@ are the underlying mechanism — they allow attaching the entry ID as metadata,
 enabling `:ReviewNext` / `:ReviewPrev` to jump between marks by iterating
 extmarks rather than entries.
 
+## Persistence (Opt-in)
+
+Persistence is **disabled by default**; the session lives only in memory. When
+`persist.enabled = true`, the review is mirrored to a JSON file in the cwd
+(`persist.file`, default `.code-review`).
+
+- **Auto-save** — every mutation (`ReviewAdd`, edit, delete) rewrites the file
+  with the full set of entries. Runtime-only fields (`extmark_id`) are stripped
+  before writing.
+- **Restore prompt** — the first review action of a session (`ReviewAdd` or
+  `ReviewOpen`) checks for an existing file *when no review has happened in the
+  current session yet*. If one exists, the user is asked whether to restore it:
+  - **Yes** → entries are loaded, signs and the review buffer are refreshed.
+  - **No** → the stale file is deleted and the session starts clean.
+- The prompt fires at most once per session; it is re-armed by `ReviewStart`
+  and `ReviewFinish` so a later, fresh review can re-prompt.
+- **Finish** deletes the persisted file: a finished review is done, and its
+  text has just been copied to the clipboard (see below), so the on-disk copy
+  is no longer needed. A crash/restart *mid*-review still restores, since the
+  file is only removed on an explicit `ReviewFinish`.
+- Persistence is intentionally a plain serialization of `ReviewEntry` records;
+  jumping to entries whose files have since changed behaves the same as for
+  in-memory entries (line numbers are not re-anchored).
+
+`persist.lua` is pure I/O — it does not touch session state, signs, or the
+review buffer. `init.lua` wires the save/restore calls into the lifecycle.
+
 ## Module Structure
 
 ```
@@ -184,6 +216,7 @@ lua/code-review/
   popup.lua     ─ floating-window comment-input UI
   buffer.lua    ─ review buffer rendering, open, copy
   signs.lua     ─ extmark/sign placement and clearing
+  persist.lua   ─ optional on-disk persistence (save/load/delete JSON)
 ```
 
 ## API (Lua)
@@ -255,7 +288,7 @@ call time, the command handler just delegates.
   },
   buffer = {
     default_split = 'vsplit',   -- 'split' | 'vsplit'
-    header        = 'Code Review\n===========\n\n',
+    header        = '# Code Review\n',
     footer        = '',
     show_timestamp = false,
     relative_paths = true,
@@ -264,6 +297,10 @@ call time, the command handler just delegates.
     enabled     = true,
     text        = '»',          -- sign column character
     texthl      = 'DiagnosticHint',  -- highlight group
+  },
+  persist = {
+    enabled     = false,        -- opt-in: save/restore the review across sessions
+    file        = '.code-review',  -- path (relative to cwd) of the JSON file
   },
   auto_start = true,
   notify     = true,
