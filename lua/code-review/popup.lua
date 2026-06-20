@@ -25,6 +25,9 @@ function M.open(opts)
     style = 'minimal',
   })
 
+  vim.wo[winid].wrap = true
+  vim.wo[winid].linebreak = true
+
   local closed = false
   local function close()
     if closed then

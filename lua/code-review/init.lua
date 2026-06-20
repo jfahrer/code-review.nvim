@@ -173,6 +173,7 @@ function M.edit_entry()
   local lnum = vim.fn.line('.')
   local index = buffer.entry_at_line(lnum)
   if not index then
+    notify('Place the cursor on an entry to edit it', vim.log.levels.WARN)
     return
   end
   local entry = session.get(index)
@@ -195,6 +196,7 @@ function M.delete_entry()
   local lnum = vim.fn.line('.')
   local index = buffer.entry_at_line(lnum)
   if not index then
+    notify('Place the cursor on an entry to delete it', vim.log.levels.WARN)
     return
   end
   local choice = vim.fn.confirm('Delete this review entry?', '&Yes\n&No', 2)

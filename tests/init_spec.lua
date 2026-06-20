@@ -139,4 +139,45 @@ describe('code-review API', function()
     local reg = (vim.fn.has('clipboard') == 1) and '+' or '"'
     assert.is_truthy(vim.fn.getreg(reg):find('please refactor'))
   end)
+
+  it('opens the review buffer with line wrapping enabled', function()
+    open_file({ 'a' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    stub_popup('c')
+    cr.add()
+
+    cr.open()
+
+    local win = buffer.find_window()
+    assert.is_true(vim.wo[win].wrap)
+  end)
+
+  it('places the cursor on the first entry when opening', function()
+    open_file({ 'a', 'b' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    stub_popup('c')
+    cr.add()
+
+    cr.open()
+
+    -- cursor should land on an entry, not the banner
+    local lnum = vim.api.nvim_win_get_cursor(buffer.find_window())[1]
+    assert.is_not_nil(buffer.entry_at_line(lnum))
+  end)
+
+  it('does not delete when the cursor is off any entry', function()
+    open_file({ 'a' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    stub_popup('c')
+    cr.add()
+    cr.open()
+
+    local orig = vim.fn.confirm
+    vim.fn.confirm = function() return 1 end
+    vim.api.nvim_win_set_cursor(buffer.find_window(), { 1, 0 }) -- banner line
+    cr.delete_entry()
+    vim.fn.confirm = orig
+
+    assert.equals(1, session.count())
+  end)
 end)

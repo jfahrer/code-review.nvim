@@ -160,6 +160,20 @@ function M.refresh(config)
   M._headers = headers
 end
 
+local function apply_window_options(win)
+  vim.wo[win].wrap = true
+  vim.wo[win].linebreak = true
+  vim.wo[win].breakindent = true
+end
+
+--- Move the cursor to the first entry's header, if any.
+local function cursor_to_first_entry(win)
+  local headers = M._headers or {}
+  if headers[1] then
+    vim.api.nvim_win_set_cursor(win, { headers[1].line + 1, 0 })
+  end
+end
+
 --- Open (or focus) the review buffer in a split.
 ---@param split string|nil  'v' | 'h' (defaults to config.buffer.default_split)
 function M.open(config, split)
@@ -182,7 +196,9 @@ function M.open(config, split)
   local bufnr = get_or_create_buf()
   vim.cmd(cmd)
   vim.api.nvim_win_set_buf(0, bufnr)
+  apply_window_options(0)
   M.refresh(config)
+  cursor_to_first_entry(0)
 end
 
 --- Which entry index does a given (1-indexed) buffer line belong to?
