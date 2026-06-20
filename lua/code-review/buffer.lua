@@ -232,11 +232,9 @@ function M.focus_entry(index)
   end
 end
 
---- Yank the whole review buffer into the clipboard register.
+--- Yank the rendered review into the clipboard register (no window needed).
 function M.copy(config)
-  M.open(config) -- ensure rendered
-  local bufnr = vim.fn.bufnr(BUF_NAME)
-  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local lines = M.render(session.all(), config)
   local content = table.concat(lines, '\n')
   local reg = (vim.fn.has('clipboard') == 1) and '+' or '"'
   vim.fn.setreg(reg, content)

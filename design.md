@@ -13,7 +13,8 @@ comments and copy them as context into a coding agent (e.g., an LLM chat).
 | `:ReviewStart`              | Start or reset a review session.                         |
 | `:ReviewAdd`                | Add comment at cursor (normal) or visual selection.      |
 | `:ReviewOpen [v|h]`        | Open review buffer in a split (default from config).     |
-| `:ReviewCopy`               | Yank review buffer content into `"+` register.           |
+| `:ReviewCopy`               | Yank rendered review into `"+` register (no window).     |
+| `:ReviewClose`              | Close the review window (keeps the session).             |
 | `:ReviewFinish`             | End session, clear signs, close buffer.                  |
 | `:ReviewNext` / `:ReviewPrev` | Jump to next/previous reviewed position.              |
 
@@ -34,7 +35,8 @@ it captures the cursor position.
 | `<leader>ro`  | n    | `:ReviewOpen` (default split)                |
 | `<leader>rv`  | n    | `:ReviewOpen v`                              |
 | `<leader>rh`  | n    | `:ReviewOpen h`                              |
-| `<leader>rc`  | n    | `:ReviewCopy`                                |
+| `<leader>ry`  | n    | `:ReviewCopy`                                |
+| `<leader>rq`  | n    | `:ReviewClose`                               |
 | `<leader>rf`  | n    | `:ReviewFinish`                              |
 | `<leader>rn`  | n    | `:ReviewNext`                                |
 | `<leader>rp`  | n    | `:ReviewPrev`                                |
@@ -239,7 +241,8 @@ call time, the command handler just delegates.
     open   = '<leader>ro',
     open_v = '<leader>rv',
     open_h = '<leader>rh',
-    copy   = '<leader>rc',
+    copy   = '<leader>ry',
+    close  = '<leader>rq',
     finish = '<leader>rf',
     next   = '<leader>rn',
     prev   = '<leader>rp',
@@ -305,15 +308,16 @@ call time, the command handler just delegates.
 {
   'jfahrer/code-review.nvim',
   opts = {},
-  cmd = { 'ReviewStart', 'ReviewAdd', 'ReviewOpen', 'ReviewCopy', 'ReviewFinish',
-          'ReviewNext', 'ReviewPrev' },
+  cmd = { 'ReviewStart', 'ReviewAdd', 'ReviewOpen', 'ReviewCopy', 'ReviewClose',
+          'ReviewFinish', 'ReviewNext', 'ReviewPrev' },
   keys = {
     { '<leader>rs', '<cmd>ReviewStart<cr>',   desc = 'Review: Start' },
     { '<leader>ra', function() require('code-review').add() end, desc = 'Review: Add', mode = { 'n', 'v' } },
     { '<leader>ro', '<cmd>ReviewOpen<cr>',    desc = 'Review: Open' },
     { '<leader>rv', '<cmd>ReviewOpen v<cr>',  desc = 'Review: Open (vertical)' },
     { '<leader>rh', '<cmd>ReviewOpen h<cr>',  desc = 'Review: Open (horizontal)' },
-    { '<leader>rc', '<cmd>ReviewCopy<cr>',    desc = 'Review: Copy' },
+    { '<leader>ry', '<cmd>ReviewCopy<cr>',    desc = 'Review: Copy' },
+    { '<leader>rq', '<cmd>ReviewClose<cr>',   desc = 'Review: Close window' },
     { '<leader>rf', '<cmd>ReviewFinish<cr>',  desc = 'Review: Finish' },
     { '<leader>rn', '<cmd>ReviewNext<cr>',    desc = 'Review: Next' },
     { '<leader>rp', '<cmd>ReviewPrev<cr>',    desc = 'Review: Previous' },

@@ -140,6 +140,34 @@ describe('code-review API', function()
     assert.is_truthy(vim.fn.getreg(reg):find('please refactor'))
   end)
 
+  it('copies without opening the review window', function()
+    open_file({ 'a' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    stub_popup('no window please')
+    cr.add()
+
+    cr.copy()
+
+    assert.is_nil(buffer.find_window())
+    local reg = (vim.fn.has('clipboard') == 1) and '+' or '"'
+    assert.is_truthy(vim.fn.getreg(reg):find('no window please'))
+  end)
+
+  it('closes the review window without ending the session', function()
+    open_file({ 'a' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    stub_popup('keep me')
+    cr.add()
+    cr.open()
+    assert.is_not_nil(buffer.find_window())
+
+    cr.close()
+
+    assert.is_nil(buffer.find_window())
+    assert.is_true(session.is_active())
+    assert.equals(1, session.count())
+  end)
+
   it('opens the review buffer with line wrapping enabled', function()
     open_file({ 'a' })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
