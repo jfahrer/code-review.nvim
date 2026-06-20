@@ -31,6 +31,7 @@ function M.open(opts)
       return
     end
     closed = true
+    vim.cmd('stopinsert')
     if vim.api.nvim_win_is_valid(winid) then
       vim.api.nvim_win_close(winid, true)
     end
